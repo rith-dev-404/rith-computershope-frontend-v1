@@ -117,11 +117,12 @@ export async function http<T>(path: string, options: RequestOptions = {}): Promi
         0,
       );
     }
-    throw new ApiError(
-      'Cannot reach the API. Check that the backend is running and that VITE_API_BASE_URL / VITE_PROXY_TARGET are configured correctly.',
-      0,
-      error,
-    );
+
+    const isAbsoluteApi = /^https?:\/\//i.test(BASE);
+    const hint = isAbsoluteApi
+      ? `Cannot reach the API at ${BASE}. This usually means the browser blocked the request (CORS) or the URL is wrong. This backend does not expose CORS headers, so deploy the frontend with VITE_API_BASE_URL=/api and use a same-origin /api rewrite/proxy.`
+      : `Cannot reach the API (${BASE}). Make sure the backend is running and that your deployment rewrites /api/* to https://rith-computershope.onrender.com.`;
+    throw new ApiError(hint, 0, error);
   } finally {
     window.clearTimeout(timeout);
   }
