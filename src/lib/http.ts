@@ -1,4 +1,4 @@
-const RAW_BASE = import.meta.env.VITE_API_BASE_URL?.trim() || '/api';
+﻿const RAW_BASE = import.meta.env.VITE_API_BASE_URL?.trim() || '/api';
 const BASE = RAW_BASE.endsWith('/') ? RAW_BASE.slice(0, -1) : RAW_BASE;
 
 export type QueryValue = string | number | boolean | null | undefined;
@@ -31,7 +31,7 @@ function extractMessage(payload: unknown, fallback: string): string {
   return fallback;
 }
 
-export function buildUrl(path: string, query?: QueryParams): string {
+export function buildUrl(path: string, query?: QueryParams, base = BASE): string {
   const search = new URLSearchParams();
   if (query) {
     for (const [key, value] of Object.entries(query)) {
@@ -41,7 +41,7 @@ export function buildUrl(path: string, query?: QueryParams): string {
   }
   const qs = search.toString();
   const suffix = path.startsWith('/') ? path : `/${path}`;
-  return `${BASE}${suffix}${qs ? `?${qs}` : ''}`;
+  return `${base}${suffix}${qs ? `?${qs}` : ''}`;
 }
 
 export interface RequestOptions {
@@ -51,13 +51,7 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-/**
- * Thin fetch wrapper shared by every API module.
- * - Serialises JSON bodies
- * - Surfaces backend ErrorResponse messages
- * - Adds a sensible timeout so a stopped backend fails fast
- */
-export async function http<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function requestOnce<T>(base: string, path: string, options: RequestOptions): Promise<T> {
   const controller = new AbortController();
   // Render free instances can take a while to wake up on a cold start.
   const timeout = window.setTimeout(() => controller.abort(), 60_000);
@@ -70,7 +64,7 @@ export async function http<T>(path: string, options: RequestOptions = {}): Promi
   const hasBody = options.body !== undefined;
 
   try {
-    const response = await fetch(buildUrl(path, options.query), {
+    const response = await fetch(buildUrl(path, options.query, base), {
       method: options.method ?? (hasBody ? 'POST' : 'GET'),
       headers: {
         Accept: 'application/json',
@@ -94,7 +88,7 @@ export async function http<T>(path: string, options: RequestOptions = {}): Promi
     // wrong. Fail with a helpful message instead of returning markup as data.
     if (typeof payload === 'string' && payload.trimStart().startsWith('<')) {
       throw new ApiError(
-        'The API returned HTML instead of JSON. Check VITE_API_BASE_URL and make sure the backend is running.',
+        `The API returned HTML instead of JSON (via ${base}). Check VITE_API_BASE_URL and make sure /api is proxied to the backend.`,
         response.status,
         payload,
       );
@@ -118,12 +112,42 @@ export async function http<T>(path: string, options: RequestOptions = {}): Promi
       );
     }
 
-    const isAbsoluteApi = /^https?:\/\//i.test(BASE);
+    const isAbsoluteApi = /^https?:\/\//i.test(base);
     const hint = isAbsoluteApi
-      ? `Cannot reach the API at ${BASE}. This usually means the browser blocked the request (CORS) or the URL is wrong. This backend does not expose CORS headers, so deploy the frontend with VITE_API_BASE_URL=/api and use a same-origin /api rewrite/proxy.`
-      : `Cannot reach the API (${BASE}). Make sure the backend is running and that your deployment rewrites /api/* to https://rith-computershope.onrender.com.`;
+      ? `Cannot reach the API at ${base}. The browser may be blocking the request (CORS) or the URL is wrong. This backend has no CORS headers, so use VITE_API_BASE_URL=/api with a same-origin /api proxy/rewrite.`
+      : `Cannot reach the API (${base}). Make sure the backend is running and that your deployment rewrites /api/* to https://rith-computershope.onrender.com.`;
     throw new ApiError(hint, 0, error);
   } finally {
     window.clearTimeout(timeout);
   }
+}
+
+/**
+ * Thin fetch wrapper shared by every API module.
+ * - Serialises JSON bodies
+ * - Surfaces backend ErrorResponse messages
+ * - Adds a sensible timeout so a stopped backend fails fast
+ * - Falls back to same-origin /api when a misconfigured absolute API URL is blocked by CORS
+ */
+export async function http<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const bases = [BASE];
+  // Common deploy mistake: VITE_API_BASE_URL points directly at the backend.
+  // Browsers block it because the backend has no CORS. Retry via /api, which
+  // works when the host rewrites/proxies /api to the backend.
+  if (/^https?:\/\//i.test(BASE)) bases.push('/api');
+
+  let lastError: unknown;
+  for (let i = 0; i < bases.length; i++) {
+    const base = bases[i];
+    try {
+      return await requestOnce<T>(base, path, options);
+    } catch (error) {
+      lastError = error;
+      const canFallback = i < bases.length - 1 && error instanceof ApiError && error.status === 0;
+      if (!canFallback) throw error;
+      console.warn(`[api] ${base} request failed, retrying via ${bases[i + 1]}`, error);
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new ApiError('Request failed.', 0, lastError);
 }
