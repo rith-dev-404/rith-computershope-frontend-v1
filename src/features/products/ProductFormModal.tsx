@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { listColors } from '@/api/colors';
-import { createProduct, listProducts, updateProduct } from '@/api/products';
+import { uploadImage } from '@/api/images';
+import { listModels } from '@/api/models';
+import { createProduct, updateProduct } from '@/api/products';
+import { ImageIcon } from '@/components/Icons';
 import { ProductThumb } from '@/components/ProductThumb';
 import { Button } from '@/components/ui/Button';
 import { Field, FormGrid, Input, Select } from '@/components/ui/Form';
@@ -27,6 +30,9 @@ interface ProductFormModalProps {
 
 type FormErrors = Partial<Record<'name' | 'availableUnit' | 'saleUnitPrice' | 'modelId', string>>;
 
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ACCEPTED_IMAGE_TYPES = 'image/png,image/jpeg,image/webp,image/gif';
+
 export function ProductFormModal({ open, product, onClose, onSaved }: ProductFormModalProps) {
   const toast = useToast();
   const isEdit = product !== null;
@@ -49,6 +55,9 @@ export function ProductFormModal({ open, product, onClose, onSaved }: ProductFor
   const [manualModelId, setManualModelId] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
   const [busy, setBusy] = useState(false);
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -63,9 +72,12 @@ export function ProductFormModal({ open, product, onClose, onSaved }: ProductFor
     setManualModelId('');
     setErrors({});
     setBusy(false);
+    setUploadBusy(false);
+    setUploadError(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   }, [open, product]);
 
-  // Load colors + build a model catalog from the products that already exist.
+  // Load colors + every model (with its id) from the catalog.
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -73,18 +85,18 @@ export function ProductFormModal({ open, product, onClose, onSaved }: ProductFor
     setOptionsLoading(true);
     setOptionsError(null);
 
-    Promise.all([listColors({ page: 1, limit: 200 }), listProducts({ page: 1, limit: 200 })])
-      .then(([colorPage, productPage]) => {
+    Promise.all([listColors({ page: 1, limit: 200 }), listModels()])
+      .then(([colorPage, modelList]) => {
         if (cancelled) return;
         setColors(colorPage.list);
 
         const models = new Map<number, ModelOption>();
-        for (const item of productPage.list) {
-          if (item.model?.id) {
-            models.set(item.model.id, {
-              id: item.model.id,
-              name: item.model.name,
-              brandName: item.model.brand?.name,
+        for (const item of modelList) {
+          if (item.id != null) {
+            models.set(item.id, {
+              id: item.id,
+              name: item.name,
+              brandName: item.brandName ?? undefined,
             });
           }
         }
@@ -141,6 +153,34 @@ export function ProductFormModal({ open, product, onClose, onSaved }: ProductFor
 
   function clearError(key: keyof FormErrors) {
     if (errors[key]) setErrors((current) => ({ ...current, [key]: undefined }));
+  }
+
+  async function handleImageFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setUploadError(null);
+
+    if (!file.type.startsWith('image/')) {
+      setUploadError('Choose an image file (PNG, JPG, WEBP or GIF).');
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setUploadError('Image must be 5 MB or smaller.');
+      return;
+    }
+
+    setUploadBusy(true);
+    try {
+      const uploaded = await uploadImage(file);
+      setImagePath(uploaded.path);
+      toast.success('Image uploaded. Save the product to keep it.');
+    } catch (cause) {
+      setUploadError(getErrorMessage(cause));
+    } finally {
+      setUploadBusy(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -328,7 +368,7 @@ export function ProductFormModal({ open, product, onClose, onSaved }: ProductFor
             label="Model"
             htmlFor="product-model"
             error={errors.modelId}
-            hint="The list is built from models already used by products."
+            hint="All models in the catalog, with their IDs."
           >
             <Select
               id="product-model"
@@ -369,7 +409,7 @@ export function ProductFormModal({ open, product, onClose, onSaved }: ProductFor
             <span>
               Use a numeric model ID
               <small>
-                The per-brand model endpoint does not return IDs, so use this when the model is not listed.
+                Use this only when the model is not in the list above.
               </small>
             </span>
           </label>
@@ -413,15 +453,37 @@ export function ProductFormModal({ open, product, onClose, onSaved }: ProductFor
           <Field
             label="Image URL or path"
             htmlFor="product-image"
-            hint="Absolute URLs work as-is. Relative paths use VITE_ASSET_BASE_URL when set."
+            hint="Upload a file below, paste an image URL, or use a path served by the backend."
             className="image-field__control"
           >
             <Input
               id="product-image"
               value={imagePath}
               onChange={(event) => setImagePath(event.target.value)}
-              placeholder="/images/products/laptop.jpg"
+              placeholder="/images/42"
             />
+            <div className="image-upload">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={ACCEPTED_IMAGE_TYPES}
+                hidden
+                onChange={handleImageFile}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={<ImageIcon size={15} />}
+                loading={uploadBusy}
+                disabled={busy}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Upload image
+              </Button>
+              <span className="image-upload__hint">PNG, JPG, WEBP or GIF · max 5 MB</span>
+            </div>
+            {uploadError && <p className="form-warning">{uploadError}</p>}
           </Field>
         </div>
       </form>

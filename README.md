@@ -1,8 +1,7 @@
 # Rith Computer Shop · Admin Frontend
 
 A web admin app for the **Rith Computer Shop** Spring Boot API. It is built with
-**React + TypeScript + Vite** and talks to the existing REST endpoints — no backend
-changes are required.
+**React + TypeScript + Vite** and talks to the Spring Boot REST API.
 
 The UI covers the catalog that the API currently exposes:
 
@@ -10,8 +9,9 @@ The UI covers the catalog that the API currently exposes:
 | --- | --- |
 | Dashboard | `GET /products`, `GET /brands`, `GET /colors`, `GET /product-imports` |
 | Products | `GET/POST/PUT/DELETE /products` |
+| Product images | `POST /images` (multipart), `GET /images/{id}` |
 | Brands | `GET/POST/PUT/DELETE /brands`, `GET /brands/{id}/models` |
-| Models | `GET /brands/{id}/models`, `POST /models` |
+| Models | `GET /models`, `GET /brands/{id}/models`, `POST /models` |
 | Colors | `GET/POST/PUT/DELETE /colors` |
 | Stock imports | `GET/POST/PUT/DELETE /product-imports` |
 
@@ -118,11 +118,16 @@ These are deliberate choices that match the backend as it exists today:
   pagination.
 - **Products, colors and stock imports** only expose pagination — there is no
   server-side text search or sorting, so the UI does not fake one.
-- **Models** can only be listed per brand and created. There is no update/delete
-  endpoint, and `ModelDTO` does not include the model `id`.
-- Because model IDs are not exposed by `/brands/{id}/models`, the product form:
-  - builds a model dropdown from models already referenced by products, and
-  - offers a manual numeric model ID input for models that are not listed.
+- **Product images** can be uploaded from the product form (`POST /images`,
+  multipart field `file`, max 5 MB). The API stores them in PostgreSQL and serves
+  them from `/images/{id}`. `VITE_ASSET_BASE_URL` can stay empty because `/images`
+  is proxied/rewritten alongside `/api`.
+- **Models** can be listed (all models via `GET /models`, or per brand via
+  `GET /brands/{id}/models`) and created. There is still no update/delete endpoint.
+  `ModelDTO` now includes `id`, `brandId`, `brandName` and `name`.
+- The product form loads the full model list from `GET /models`, so a newly created
+  model is immediately selectable. The manual numeric model ID input remains as a
+  fallback only.
 - **Sales** entities exist in the backend but no sales controller is exposed yet,
   so no sales screens are included.
 - Deleting a brand/color/product that is still referenced can be rejected by the

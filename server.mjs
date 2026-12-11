@@ -95,7 +95,7 @@ function serveStatic(req, res) {
 }
 
 const server = http.createServer((req, res) => {
-  if ((req.url || '').startsWith('/api/')) {
+  if ((req.url || '').startsWith('/api/') || (req.url || '').startsWith('/images/')) {
     return proxyApi(req, res);
   }
   return serveStatic(req, res);

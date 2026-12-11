@@ -6,6 +6,10 @@
       "destination": "https://rith-computershope.onrender.com/$1"
     },
     {
+      "source": "/images/(.*)",
+      "destination": "https://rith-computershope.onrender.com/images/$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

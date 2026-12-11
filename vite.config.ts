@@ -13,6 +13,11 @@ export default defineConfig(({ mode }) => {
       changeOrigin: true,
       rewrite: (path: string) => path.replace(/^\/api/, ''),
     },
+    // Product images are served by the backend at /images/{id}.
+    '/images': {
+      target,
+      changeOrigin: true,
+    },
   };
 
   return {

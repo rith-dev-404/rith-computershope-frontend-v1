@@ -10,9 +10,11 @@ export interface Brand {
   name: string;
 }
 
-/** GET /brands/{id}/models returns ModelDTO — it intentionally has no id. */
+/** ModelDTO returned by GET /models, GET /brands/{id}/models and POST /models. */
 export interface ModelSummary {
+  id?: number;
   brandId: number | null;
+  brandName?: string | null;
   name: string;
 }
 

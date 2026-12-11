@@ -62,15 +62,18 @@ async function requestOnce<T>(base: string, path: string, options: RequestOption
   }
 
   const hasBody = options.body !== undefined;
+  const isFormData =
+    hasBody && typeof FormData !== 'undefined' && options.body instanceof FormData;
 
   try {
     const response = await fetch(buildUrl(path, options.query, base), {
       method: options.method ?? (hasBody ? 'POST' : 'GET'),
       headers: {
         Accept: 'application/json',
-        ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+        // Let the browser set the multipart boundary for FormData bodies.
+        ...(hasBody && !isFormData ? { 'Content-Type': 'application/json' } : {}),
       },
-      body: hasBody ? JSON.stringify(options.body) : undefined,
+      body: hasBody ? (isFormData ? options.body as FormData : JSON.stringify(options.body)) : undefined,
       signal: controller.signal,
     });
 

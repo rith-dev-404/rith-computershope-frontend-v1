@@ -99,7 +99,7 @@ export function ModelsPage() {
 
       <Alert tone="info" title="Limited by the current API">
         There is no endpoint for updating or deleting models yet, so this page is read-only apart from
-        creating new models. Model IDs are also not returned by the per-brand list endpoint.
+        creating new models.
       </Alert>
 
       {brandsQuery.error && (
@@ -167,9 +167,9 @@ export function ModelsPage() {
             </thead>
             <tbody>
               {models.map((model, index) => (
-                <tr key={`${model.name}-${index}`}>
+                <tr key={model.id ?? `${model.name}-${index}`}>
                   <td>
-                    <span className="mono">{index + 1}</span>
+                    <span className="mono">{model.id ?? index + 1}</span>
                   </td>
                   <td>
                     <div className="cell-primary">{model.name}</div>
