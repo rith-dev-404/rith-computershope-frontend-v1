@@ -118,7 +118,7 @@ async function requestOnce<T>(base: string, path: string, options: RequestOption
     const isAbsoluteApi = /^https?:\/\//i.test(base);
     const hint = isAbsoluteApi
       ? `Cannot reach the API at ${base}. The browser may be blocking the request (CORS) or the URL is wrong. This backend has no CORS headers, so use VITE_API_BASE_URL=/api with a same-origin /api proxy/rewrite.`
-      : `Cannot reach the API (${base}). Make sure the backend is running and that your deployment rewrites /api/* to https://rith-computershope.onrender.com.`;
+      : `Cannot reach the API (${base}). Make sure the backend is running and that your deployment rewrites /api/* to https://api.rith-dev-404.website.`;
     throw new ApiError(hint, 0, error);
   } finally {
     window.clearTimeout(timeout);

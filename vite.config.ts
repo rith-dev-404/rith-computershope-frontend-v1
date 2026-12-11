@@ -6,7 +6,7 @@ import { fileURLToPath, URL } from 'node:url';
 // every `/api/*` request to the backend and strip the `/api` prefix.
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const target = env.VITE_PROXY_TARGET || 'https://rith-computershope.onrender.com';
+  const target = env.VITE_PROXY_TARGET || 'https://api.rith-dev-404.website';
   const proxy = {
     '/api': {
       target,

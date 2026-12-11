@@ -3,11 +3,11 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://rith-computershope.onrender.com/$1"
+      "destination": "https://api.rith-dev-404.website/$1"
     },
     {
       "source": "/images/(.*)",
-      "destination": "https://rith-computershope.onrender.com/images/$1"
+      "destination": "https://api.rith-dev-404.website/images/$1"
     },
     {
       "source": "/(.*)",

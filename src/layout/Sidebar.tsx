@@ -56,7 +56,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         <div className="sidebar__footer">
           <a
             className="sidebar__docs"
-            href="https://rith-computershope.onrender.com/swagger-ui/index.html"
+            href="https://api.rith-dev-404.website/swagger-ui/index.html"
             target="_blank"
             rel="noreferrer"
           >
