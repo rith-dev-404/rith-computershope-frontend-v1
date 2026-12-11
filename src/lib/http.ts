@@ -1,4 +1,4 @@
-﻿const RAW_BASE = import.meta.env.VITE_API_BASE_URL?.trim() || '/api';
+const RAW_BASE = import.meta.env.VITE_API_BASE_URL?.trim() || '/api';
 const BASE = RAW_BASE.endsWith('/') ? RAW_BASE.slice(0, -1) : RAW_BASE;
 
 export type QueryValue = string | number | boolean | null | undefined;

@@ -1,4 +1,4 @@
-﻿import { NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { ExternalLinkIcon, MonitorIcon, XIcon } from '@/components/Icons';
 import { cn } from '@/lib/cn';
 import { NAV_SECTIONS } from './nav';
