@@ -7,6 +7,9 @@ import { BrandsPage } from '@/features/brands/BrandsPage';
 import { ModelsPage } from '@/features/models/ModelsPage';
 import { ColorsPage } from '@/features/colors/ColorsPage';
 import { ImportsPage } from '@/features/imports/ImportsPage';
+import { SalesPage } from '@/features/sales/SalesPage';
+import { SaleDetailsPage } from '@/features/saleDetails/SaleDetailsPage';
+import { ReportsPage } from '@/features/reports/ReportsPage';
 import { NotFoundPage } from '@/features/NotFoundPage';
 
 export default function App() {
@@ -21,6 +24,9 @@ export default function App() {
             <Route path="models" element={<ModelsPage />} />
             <Route path="colors" element={<ColorsPage />} />
             <Route path="imports" element={<ImportsPage />} />
+            <Route path="sales" element={<SalesPage />} />
+            <Route path="sale-details" element={<SaleDetailsPage />} />
+            <Route path="reports" element={<ReportsPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

@@ -6,9 +6,15 @@ import type {
   ProductImportPayload,
 } from '@/types';
 
-export function listProductImports(params: PageRequest): Promise<PageResponse<ProductImport>> {
+export interface ProductImportListParams extends PageRequest {
+  productId?: number;
+}
+
+export function listProductImports(
+  params: ProductImportListParams,
+): Promise<PageResponse<ProductImport>> {
   return http<PageResponse<ProductImport>>('/product-imports', {
-    query: { _page: params.page, _limit: params.limit },
+    query: { _page: params.page, _limit: params.limit, productId: params.productId },
   });
 }
 

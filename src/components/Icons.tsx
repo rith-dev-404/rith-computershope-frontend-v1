@@ -191,4 +191,30 @@ export const ClockIcon = (props: IconProps) => (
   </Svg>
 );
 
+export const ReceiptIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M4 3h16v18l-2.5-1.6L15 21l-2.5-1.6L10 21l-2.5-1.6L5 21V3Z" />
+    <path d="M8 8h8" />
+    <path d="M8 12h8" />
+    <path d="M8 16h5" />
+  </Svg>
+);
+
+export const EyeIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </Svg>
+);
+
+export const ReportIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M5 3h10l4 4v14H5V3Z" />
+    <path d="M15 3v4h4" />
+    <path d="M8.5 16v-3" />
+    <path d="M12 16v-6" />
+    <path d="M15.5 16v-4" />
+  </Svg>
+);
+
 export const LayersFilledIcon = LayersIcon;

@@ -5,6 +5,8 @@ import {
   LayersIcon,
   PackageIcon,
   PaletteIcon,
+  ReceiptIcon,
+  ReportIcon,
   TagIcon,
 } from '@/components/Icons';
 
@@ -40,6 +42,14 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Inventory',
     items: [{ to: '/imports', label: 'Stock imports', icon: ImportIcon }],
   },
+  {
+    label: 'Sales',
+    items: [
+      { to: '/sales', label: 'Sales', icon: ReceiptIcon },
+      { to: '/sale-details', label: 'Sale details', icon: ReceiptIcon },
+      { to: '/reports', label: 'Reports', icon: ReportIcon },
+    ],
+  },
 ];
 
 /** Short titles shown in the top bar, keyed by route path. */
@@ -50,4 +60,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/models': 'Models',
   '/colors': 'Colors',
   '/imports': 'Stock imports',
+  '/sales': 'Sales',
+  '/sale-details': 'Sale details',
+  '/reports': 'Reports',
 };

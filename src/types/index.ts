@@ -40,12 +40,14 @@ export interface Product {
   model?: ModelRef | null;
 }
 
+/** ProductImportHistory entity (list) / ProductImportDTO (single record). */
 export interface ProductImport {
   id: number;
   dateImport: string | null;
   importUnit: number | null;
   pricePerUnit: number | string | null;
   product?: Product | null;
+  productId?: number | null;
 }
 
 /** Body accepted by POST/PUT /products (ProductDTO). */
@@ -70,6 +72,64 @@ export interface ProductImportPayload {
 export interface ModelPayload {
   brandId: number | null;
   name: string;
+}
+
+/** Sale entity as nested inside a SaleDetail response. */
+export interface Sale {
+  id: number;
+  soldDate: string | null;
+}
+
+/** Body accepted by POST/PUT /sales (SaleDTO). */
+export interface SalePayload {
+  soldDate: string;
+}
+
+/**
+ * SaleDetail returned by the API.
+ * GET /sale-details returns entities with nested `sale`/`product` objects,
+ * while GET /sales/{id}/details and create/update return SaleDetailDTO with `saleId`/`productId`.
+ */
+export interface SaleDetail {
+  id: number;
+  sale?: Sale | null;
+  product?: Product | null;
+  saleId?: number | null;
+  productId?: number | null;
+  amount: number | string | null;
+  unit: number | null;
+}
+
+/** Body accepted by POST/PUT /sale-details (SaleDetailDTO). */
+export interface SaleDetailPayload {
+  saleId: number | null;
+  productId: number | null;
+  amount: number;
+  unit: number;
+}
+
+/**
+ * Report returned by the API.
+ * GET /reports returns entities with a nested `sale` object,
+ * while single-record/create/update return ReportDTO with `saleId`.
+ */
+export interface Report {
+  id: number;
+  reportDate: string | null;
+  sale?: Sale | null;
+  saleId?: number | null;
+  totalAmount: number | string | null;
+  totalUnit: number | null;
+  note: string | null;
+}
+
+/** Body accepted by POST/PUT /reports (ReportDTO). */
+export interface ReportPayload {
+  reportDate: string;
+  saleId: number | null;
+  totalAmount: number;
+  totalUnit: number;
+  note: string | null;
 }
 
 /** The pagination block produced by PageDTO/PaginationDTO. */

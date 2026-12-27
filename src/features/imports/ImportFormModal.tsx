@@ -37,7 +37,8 @@ export function ImportFormModal({ open, productImport, onClose, onSaved }: Impor
 
   useEffect(() => {
     if (!open) return;
-    setProductId(productImport?.product?.id ? String(productImport.product.id) : '');
+    const initialProductId = productImport?.product?.id ?? productImport?.productId;
+    setProductId(initialProductId != null ? String(initialProductId) : '');
     setDateImport(
       productImport?.dateImport ? toDateTimeInput(productImport.dateImport) : nowDateTimeInput(),
     );
@@ -76,6 +77,15 @@ export function ImportFormModal({ open, productImport, onClose, onSaved }: Impor
     const map = new Map<number, Product>();
     for (const product of products) map.set(product.id, product);
     if (productImport?.product) map.set(productImport.product.id, productImport.product);
+    else if (productImport?.productId != null && !map.has(productImport.productId)) {
+      map.set(productImport.productId, {
+        id: productImport.productId,
+        name: `Product #${productImport.productId}`,
+        availableUnit: null,
+        imagePath: null,
+        saleUnitPrice: null,
+      });
+    }
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [products, productImport]);
 

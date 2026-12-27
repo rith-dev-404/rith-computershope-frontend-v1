@@ -4,12 +4,15 @@ import { listBrands } from '@/api/brands';
 import { listColors } from '@/api/colors';
 import { listProductImports } from '@/api/imports';
 import { listProducts } from '@/api/products';
+import { listSaleDetails } from '@/api/saleDetails';
+import { listSales } from '@/api/sales';
 import {
   ClockIcon,
   ImportIcon,
   PackageIcon,
   PaletteIcon,
   PlusIcon,
+  ReceiptIcon,
   RefreshIcon,
   TagIcon,
 } from '@/components/Icons';
@@ -22,7 +25,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
 import { formatCurrency, formatDateTime, formatNumber, toNumber } from '@/lib/format';
-import type { Product, ProductImport } from '@/types';
+import type { Product, ProductImport, Sale, SaleDetail } from '@/types';
 
 interface DashboardSnapshot {
   products: Product[];
@@ -31,6 +34,9 @@ interface DashboardSnapshot {
   colorTotal: number;
   imports: ProductImport[];
   importTotal: number;
+  sales: Sale[];
+  saleTotal: number;
+  saleRevenue: number;
 }
 
 const LOW_STOCK_THRESHOLD = 5;
@@ -84,7 +90,17 @@ export function DashboardPage() {
       listBrands({ page: 1, limit: 1 }),
       listColors({ page: 1, limit: 1 }),
       listProductImports({ page: 1, limit: 5 }),
-    ]).then(([productsResult, brandsResult, colorsResult, importsResult]) => {
+      listSales({ page: 1, limit: 5 }),
+      listSaleDetails({ page: 1, limit: 200 }),
+    ]).then(
+      ([
+        productsResult,
+        brandsResult,
+        colorsResult,
+        importsResult,
+        salesResult,
+        saleDetailsResult,
+      ]) => {
       if (cancelled) return;
 
       if (productsResult.status === 'rejected') {
@@ -94,20 +110,27 @@ export function DashboardPage() {
         return;
       }
 
-      const productPage = productsResult.value;
-      setSnapshot({
-        products: productPage.list,
-        productTotal: productPage.pagination.totalElements,
-        brandTotal:
-          brandsResult.status === 'fulfilled' ? brandsResult.value.pagination.totalElements : 0,
-        colorTotal:
-          colorsResult.status === 'fulfilled' ? colorsResult.value.pagination.totalElements : 0,
-        imports: importsResult.status === 'fulfilled' ? importsResult.value.list : [],
-        importTotal:
-          importsResult.status === 'fulfilled' ? importsResult.value.pagination.totalElements : 0,
-      });
-      setLoading(false);
-    });
+        const productPage = productsResult.value;
+        const saleDetails: SaleDetail[] =
+          saleDetailsResult.status === 'fulfilled' ? saleDetailsResult.value.list : [];
+        setSnapshot({
+          products: productPage.list,
+          productTotal: productPage.pagination.totalElements,
+          brandTotal:
+            brandsResult.status === 'fulfilled' ? brandsResult.value.pagination.totalElements : 0,
+          colorTotal:
+            colorsResult.status === 'fulfilled' ? colorsResult.value.pagination.totalElements : 0,
+          imports: importsResult.status === 'fulfilled' ? importsResult.value.list : [],
+          importTotal:
+            importsResult.status === 'fulfilled' ? importsResult.value.pagination.totalElements : 0,
+          sales: salesResult.status === 'fulfilled' ? salesResult.value.list : [],
+          saleTotal:
+            salesResult.status === 'fulfilled' ? salesResult.value.pagination.totalElements : 0,
+          saleRevenue: saleDetails.reduce((sum, line) => sum + toNumber(line.amount), 0),
+        });
+        setLoading(false);
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -129,7 +152,7 @@ export function DashboardPage() {
       <PageHeader
         eyebrow="Overview"
         title="Welcome back, Rith"
-        subtitle="A live snapshot of your catalog, stock levels and recent supplier imports."
+        subtitle="A live snapshot of your catalog, stock levels, imports and recent sales."
         actions={
           <>
             <Button
@@ -296,6 +319,59 @@ export function DashboardPage() {
                       </span>
                     </div>
                   </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="card__header">
+            <div className="card__header-text">
+              <h2 className="card__title">Recent sales</h2>
+              <p className="card__subtitle">
+                Completed transactions · {formatCurrency(snapshot?.saleRevenue ?? 0)} in recorded lines.
+              </p>
+            </div>
+            <div className="card__toolbar-actions">
+              <Link className="text-link" to="/sales">
+                View sales
+              </Link>
+              <Link className="text-link" to="/reports">
+                Reports
+              </Link>
+            </div>
+          </div>
+
+          <div className="card__body">
+            {loading && (
+              <div className="card__loading">
+                <Spinner size={22} />
+                <span>Loading sales…</span>
+              </div>
+            )}
+
+            {!loading && snapshot && snapshot.sales.length === 0 && (
+              <EmptyState
+                icon={<ReceiptIcon size={22} />}
+                title="No sales recorded"
+                description="Create a sale and add its line items to start tracking revenue."
+              />
+            )}
+
+            {!loading && snapshot && snapshot.sales.length > 0 && (
+              <div className="list">
+                {snapshot.sales.map((sale) => (
+                  <Link className="list-row" to="/sales" key={sale.id}>
+                    <span className="list-row__icon">
+                      <ReceiptIcon size={17} />
+                    </span>
+                    <div className="list-row__main">
+                      <strong>Sale #{sale.id}</strong>
+                      <span>{formatDateTime(sale.soldDate)}</span>
+                    </div>
+                    <Badge tone="neutral">View lines</Badge>
+                  </Link>
                 ))}
               </div>
             )}

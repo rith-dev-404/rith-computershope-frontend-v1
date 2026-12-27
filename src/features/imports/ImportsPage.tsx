@@ -1,23 +1,49 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { listProducts } from '@/api/products';
 import { deleteProductImport, listProductImports } from '@/api/imports';
 import { ImportIcon, PencilIcon, PlusIcon, RefreshIcon, TrashIcon } from '@/components/Icons';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Badge } from '@/components/ui/Feedback';
+import { Select } from '@/components/ui/Form';
 import { Pagination } from '@/components/ui/Pagination';
 import { TableStatus } from '@/components/ui/TableStatus';
 import { useToast } from '@/components/ui/Toast';
 import { usePagedList } from '@/hooks/usePagedList';
 import { getErrorMessage } from '@/lib/errors';
 import { formatCurrency, formatDateTime, formatNumber, toNumber } from '@/lib/format';
-import type { ProductImport } from '@/types';
+import type { Product, ProductImport } from '@/types';
 import { ImportFormModal } from './ImportFormModal';
 
 export function ImportsPage() {
   const toast = useToast();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [productFilter, setProductFilter] = useState('');
+
   const { items, pagination, loading, error, page, limit, setPage, setLimit, refresh } =
-    usePagedList<ProductImport>((params) => listProductImports(params), { limit: 10 });
+    usePagedList<ProductImport>(
+      (params) =>
+        listProductImports({
+          ...params,
+          productId: productFilter ? Number(productFilter) : undefined,
+        }),
+      { limit: 10, deps: [productFilter] },
+    );
+
+  useEffect(() => {
+    let cancelled = false;
+    listProducts({ page: 1, limit: 200 })
+      .then((response) => {
+        if (!cancelled) setProducts(response.list);
+      })
+      .catch(() => {
+        // The filter remains usable without the product names.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ProductImport | null>(null);
@@ -86,6 +112,41 @@ export function ImportsPage() {
               Refresh
             </Button>
           </div>
+        </div>
+
+        <div className="filter-bar">
+          <label className="filter-bar__field" htmlFor="import-product-filter">
+            <span>Product</span>
+            <Select
+              id="import-product-filter"
+              value={productFilter}
+              onChange={(event) => {
+                setProductFilter(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All products</option>
+              {[...products]
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.name} (#{product.id})
+                  </option>
+                ))}
+            </Select>
+          </label>
+          {productFilter && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setProductFilter('');
+                setPage(1);
+              }}
+            >
+              Clear filter
+            </Button>
+          )}
         </div>
 
         <div className="table-wrap">
@@ -158,8 +219,12 @@ export function ImportsPage() {
                   error={error}
                   empty={!loading && !error && items.length === 0}
                   emptyIcon={<ImportIcon size={24} />}
-                  emptyTitle="No stock imports yet"
-                  emptyDescription="Record the first shipment to keep purchase costs and stock history."
+                  emptyTitle={productFilter ? 'No imports for this product' : 'No stock imports yet'}
+                  emptyDescription={
+                    productFilter
+                      ? 'Clear the filter or choose another product.'
+                      : 'Record the first shipment to keep purchase costs and stock history.'
+                  }
                   emptyAction={
                     <Button size="sm" icon={<PlusIcon size={15} />} onClick={openCreate}>
                       New import
