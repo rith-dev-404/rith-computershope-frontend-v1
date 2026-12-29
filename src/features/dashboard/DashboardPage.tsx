@@ -6,6 +6,8 @@ import { listProductImports } from '@/api/imports';
 import { listProducts } from '@/api/products';
 import { listSaleDetails } from '@/api/saleDetails';
 import { listSales } from '@/api/sales';
+import { useAuth } from '@/auth/AuthContext';
+import { usePermissions } from '@/auth/permissions';
 import {
   ClockIcon,
   ImportIcon,
@@ -75,6 +77,8 @@ function StatCard({
 }
 
 export function DashboardPage() {
+  const { user } = useAuth();
+  const { canViewImports, canWriteCatalog, canViewReports } = usePermissions();
   const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +93,9 @@ export function DashboardPage() {
       listProducts({ page: 1, limit: 50 }),
       listBrands({ page: 1, limit: 1 }),
       listColors({ page: 1, limit: 1 }),
-      listProductImports({ page: 1, limit: 5 }),
+      canViewImports
+        ? listProductImports({ page: 1, limit: 5 })
+        : Promise.resolve(null),
       listSales({ page: 1, limit: 5 }),
       listSaleDetails({ page: 1, limit: 200 }),
     ]).then(
@@ -120,9 +126,14 @@ export function DashboardPage() {
             brandsResult.status === 'fulfilled' ? brandsResult.value.pagination.totalElements : 0,
           colorTotal:
             colorsResult.status === 'fulfilled' ? colorsResult.value.pagination.totalElements : 0,
-          imports: importsResult.status === 'fulfilled' ? importsResult.value.list : [],
+          imports:
+            importsResult.status === 'fulfilled' && importsResult.value
+              ? importsResult.value.list
+              : [],
           importTotal:
-            importsResult.status === 'fulfilled' ? importsResult.value.pagination.totalElements : 0,
+            importsResult.status === 'fulfilled' && importsResult.value
+              ? importsResult.value.pagination.totalElements
+              : 0,
           sales: salesResult.status === 'fulfilled' ? salesResult.value.list : [],
           saleTotal:
             salesResult.status === 'fulfilled' ? salesResult.value.pagination.totalElements : 0,
@@ -135,7 +146,7 @@ export function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, [reloadKey, canViewImports]);
 
   const lowStock = useMemo(() => {
     if (!snapshot) return [];
@@ -151,8 +162,12 @@ export function DashboardPage() {
     <>
       <PageHeader
         eyebrow="Overview"
-        title="Welcome back, Rith"
-        subtitle="A live snapshot of your catalog, stock levels, imports and recent sales."
+        title={`Welcome back, ${user?.username ?? 'Rith'}`}
+        subtitle={
+          canViewImports
+            ? 'A live snapshot of your catalog, stock levels, imports and recent sales.'
+            : 'A live snapshot of your catalog, stock levels and recent sales.'
+        }
         actions={
           <>
             <Button
@@ -163,9 +178,11 @@ export function DashboardPage() {
             >
               Refresh
             </Button>
-            <Link to="/products">
-              <Button icon={<PlusIcon size={16} />}>Add product</Button>
-            </Link>
+            {canWriteCatalog && (
+              <Link to="/products">
+                <Button icon={<PlusIcon size={16} />}>Add product</Button>
+              </Link>
+            )}
           </>
         }
       />
@@ -209,14 +226,25 @@ export function DashboardPage() {
           tone="emerald"
           loading={loading}
         />
-        <StatCard
-          label="Import records"
-          value={snapshot?.importTotal ?? 0}
-          caption="Supplier shipments logged"
-          icon={<ImportIcon size={20} />}
-          tone="amber"
-          loading={loading}
-        />
+        {canViewImports ? (
+          <StatCard
+            label="Import records"
+            value={snapshot?.importTotal ?? 0}
+            caption="Supplier shipments logged"
+            icon={<ImportIcon size={20} />}
+            tone="amber"
+            loading={loading}
+          />
+        ) : (
+          <StatCard
+            label="Sales"
+            value={snapshot?.saleTotal ?? 0}
+            caption="Transactions recorded"
+            icon={<ReceiptIcon size={20} />}
+            tone="amber"
+            loading={loading}
+          />
+        )}
       </div>
 
       <div className="dash-grid">
@@ -272,6 +300,7 @@ export function DashboardPage() {
           </div>
         </section>
 
+        {canViewImports && (
         <section className="card">
           <div className="card__header">
             <div className="card__header-text">
@@ -324,6 +353,7 @@ export function DashboardPage() {
             )}
           </div>
         </section>
+        )}
 
         <section className="card">
           <div className="card__header">
@@ -337,9 +367,11 @@ export function DashboardPage() {
               <Link className="text-link" to="/sales">
                 View sales
               </Link>
-              <Link className="text-link" to="/reports">
-                Reports
-              </Link>
+              {canViewReports && (
+                <Link className="text-link" to="/reports">
+                  Reports
+                </Link>
+              )}
             </div>
           </div>
 
@@ -386,7 +418,7 @@ export function DashboardPage() {
             <p className="card__subtitle">A quick look at the first products returned by the API.</p>
           </div>
           <Link className="text-link" to="/products">
-            Manage products
+            {canWriteCatalog ? 'Manage products' : 'View products'}
           </Link>
         </div>
 
@@ -402,13 +434,19 @@ export function DashboardPage() {
             <EmptyState
               icon={<PackageIcon size={24} />}
               title="Your catalog is empty"
-              description="Add a product to see it appear here."
+              description={
+                canWriteCatalog
+                  ? 'Add a product to see it appear here.'
+                  : 'No products have been added to the catalog yet.'
+              }
               action={
-                <Link to="/products">
-                  <Button size="sm" icon={<PlusIcon size={15} />}>
-                    Add product
-                  </Button>
-                </Link>
+                canWriteCatalog ? (
+                  <Link to="/products">
+                    <Button size="sm" icon={<PlusIcon size={15} />}>
+                      Add product
+                    </Button>
+                  </Link>
+                ) : undefined
               }
             />
           )}

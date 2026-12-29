@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { deleteSale, listSales } from '@/api/sales';
+import { usePermissions } from '@/auth/permissions';
 import {
   EyeIcon,
   PencilIcon,
@@ -24,6 +25,7 @@ import { SaleFormModal } from './SaleFormModal';
 
 export function SalesPage() {
   const toast = useToast();
+  const { canEditSales, canDelete } = usePermissions();
   const { items, pagination, loading, error, page, limit, setPage, setLimit, refresh } =
     usePagedList<Sale>((params) => listSales(params), { limit: 10 });
 
@@ -80,7 +82,11 @@ export function SalesPage() {
             </span>
             <div>
               <strong>All sales</strong>
-              <p>Open a sale to view or manage its line items.</p>
+              <p>
+                {canEditSales
+                  ? 'Open a sale to view or manage its line items.'
+                  : 'Open a sale to view its line items or add new lines.'}
+              </p>
             </div>
           </div>
           <div className="card__toolbar-actions">
@@ -126,24 +132,28 @@ export function SalesPage() {
                       >
                         <EyeIcon size={16} />
                       </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        title="Edit sale"
-                        aria-label={`Edit sale #${sale.id}`}
-                        onClick={() => openEdit(sale)}
-                      >
-                        <PencilIcon size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn icon-btn--danger"
-                        title="Delete sale"
-                        aria-label={`Delete sale #${sale.id}`}
-                        onClick={() => setDeleting(sale)}
-                      >
-                        <TrashIcon size={16} />
-                      </button>
+                      {canEditSales && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="Edit sale"
+                          aria-label={`Edit sale #${sale.id}`}
+                          onClick={() => openEdit(sale)}
+                        >
+                          <PencilIcon size={16} />
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn--danger"
+                          title="Delete sale"
+                          aria-label={`Delete sale #${sale.id}`}
+                          onClick={() => setDeleting(sale)}
+                        >
+                          <TrashIcon size={16} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

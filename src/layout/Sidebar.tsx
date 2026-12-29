@@ -1,4 +1,6 @@
+import { useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '@/auth/AuthContext';
 import { ExternalLinkIcon, MonitorIcon, XIcon } from '@/components/Icons';
 import { cn } from '@/lib/cn';
 import { NAV_SECTIONS } from './nav';
@@ -9,6 +11,17 @@ interface SidebarProps {
 }
 
 export function Sidebar({ open, onClose }: SidebarProps) {
+  const { user } = useAuth();
+
+  const visibleSections = useMemo(() => {
+    return NAV_SECTIONS.map((section) => ({
+      ...section,
+      items: section.items.filter(
+        (item) => !item.roles || (user !== null && item.roles.includes(user.role)),
+      ),
+    })).filter((section) => section.items.length > 0);
+  }, [user]);
+
   return (
     <>
       <aside className={cn('sidebar', open && 'sidebar--open')}>
@@ -31,7 +44,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </div>
 
         <nav className="sidebar__nav" aria-label="Main navigation">
-          {NAV_SECTIONS.map((section) => (
+          {visibleSections.map((section) => (
             <div className="nav-section" key={section.label}>
               <p className="nav-section__label">{section.label}</p>
               {section.items.map((item) => {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { deleteProduct, listProducts } from '@/api/products';
+import { usePermissions } from '@/auth/permissions';
 import { PackageIcon, PencilIcon, PlusIcon, RefreshIcon, TrashIcon } from '@/components/Icons';
 import { PageHeader } from '@/components/PageHeader';
 import { ProductThumb } from '@/components/ProductThumb';
@@ -32,6 +33,8 @@ function stockLabel(units: number): string {
 
 export function ProductsPage() {
   const toast = useToast();
+  const { canWriteCatalog, canDelete } = usePermissions();
+  const showActions = canWriteCatalog || canDelete;
   const { items, pagination, loading, error, page, limit, setPage, setLimit, refresh } =
     usePagedList<Product>((params) => listProducts(params), { limit: 10 });
 
@@ -73,9 +76,11 @@ export function ProductsPage() {
         title="Products"
         subtitle="Every item in the shop, including stock levels, price, color and model. This endpoint is paginated only."
         actions={
-          <Button icon={<PlusIcon size={16} />} onClick={openCreate}>
-            Add product
-          </Button>
+          canWriteCatalog ? (
+            <Button icon={<PlusIcon size={16} />} onClick={openCreate}>
+              Add product
+            </Button>
+          ) : undefined
         }
       />
 
@@ -113,7 +118,7 @@ export function ProductsPage() {
                 <th>Color</th>
                 <th>Stock</th>
                 <th className="table__right">Price</th>
-                <th className="table__right">Actions</th>
+                {showActions && <th className="table__right">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -164,45 +169,57 @@ export function ProductsPage() {
                     <td className="table__right">
                       <strong>{formatCurrency(product.saleUnitPrice)}</strong>
                     </td>
-                    <td>
-                      <div className="table__actions">
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          title="Edit product"
-                          aria-label={`Edit ${product.name}`}
-                          onClick={() => openEdit(product)}
-                        >
-                          <PencilIcon size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn icon-btn--danger"
-                          title="Delete product"
-                          aria-label={`Delete ${product.name}`}
-                          onClick={() => setDeleting(product)}
-                        >
-                          <TrashIcon size={16} />
-                        </button>
-                      </div>
-                    </td>
+                    {showActions && (
+                      <td>
+                        <div className="table__actions">
+                          {canWriteCatalog && (
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              title="Edit product"
+                              aria-label={`Edit ${product.name}`}
+                              onClick={() => openEdit(product)}
+                            >
+                              <PencilIcon size={16} />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              className="icon-btn icon-btn--danger"
+                              title="Delete product"
+                              aria-label={`Delete ${product.name}`}
+                              onClick={() => setDeleting(product)}
+                            >
+                              <TrashIcon size={16} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
 
               {(loading || error || items.length === 0) && (
                 <TableStatus
-                  colSpan={6}
+                  colSpan={showActions ? 6 : 5}
                   loading={loading}
                   error={error}
                   empty={!loading && !error && items.length === 0}
                   emptyIcon={<PackageIcon size={24} />}
                   emptyTitle="No products yet"
-                  emptyDescription="Add your first product to start tracking stock and prices."
+                  emptyDescription={
+                    canWriteCatalog
+                      ? 'Add your first product to start tracking stock and prices.'
+                      : 'No products have been added to the catalog yet.'
+                  }
                   emptyAction={
-                    <Button size="sm" icon={<PlusIcon size={15} />} onClick={openCreate}>
-                      Add product
-                    </Button>
+                    canWriteCatalog ? (
+                      <Button size="sm" icon={<PlusIcon size={15} />} onClick={openCreate}>
+                        Add product
+                      </Button>
+                    ) : undefined
                   }
                   onRetry={refresh}
                 />

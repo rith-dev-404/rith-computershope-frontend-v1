@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { listSales } from '@/api/sales';
 import { deleteReport, listReports } from '@/api/reports';
+import { usePermissions } from '@/auth/permissions';
 import { PencilIcon, PlusIcon, RefreshIcon, ReportIcon, TrashIcon } from '@/components/Icons';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +19,7 @@ import { ReportFormModal } from './ReportFormModal';
 
 export function ReportsPage() {
   const toast = useToast();
+  const { canDelete } = usePermissions();
   const [sales, setSales] = useState<Sale[]>([]);
   const [saleFilter, setSaleFilter] = useState('');
 
@@ -205,15 +207,17 @@ export function ReportsPage() {
                         >
                           <PencilIcon size={16} />
                         </button>
-                        <button
-                          type="button"
-                          className="icon-btn icon-btn--danger"
-                          title="Delete report"
-                          aria-label={`Delete report #${report.id}`}
-                          onClick={() => setDeleting(report)}
-                        >
-                          <TrashIcon size={16} />
-                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            className="icon-btn icon-btn--danger"
+                            title="Delete report"
+                            aria-label={`Delete report #${report.id}`}
+                            onClick={() => setDeleting(report)}
+                          >
+                            <TrashIcon size={16} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

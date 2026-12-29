@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listBrands } from '@/api/brands';
 import { listModelsByBrand } from '@/api/models';
+import { usePermissions } from '@/auth/permissions';
 import { LayersIcon, PlusIcon, RefreshIcon } from '@/components/Icons';
 import { PageHeader } from '@/components/PageHeader';
 import { Alert, Badge, EmptyState } from '@/components/ui/Feedback';
@@ -15,6 +16,7 @@ import type { Brand, ModelSummary } from '@/types';
 import { ModelFormModal } from './ModelFormModal';
 
 export function ModelsPage() {
+  const { canWriteCatalog } = usePermissions();
   const brandsQuery = usePagedList<Brand>((params) => listBrands(params), { limit: 100 });
   const brands = brandsQuery.items;
 
@@ -67,11 +69,15 @@ export function ModelsPage() {
         <section className="card">
           <EmptyState
             icon={<LayersIcon size={26} />}
-            title="Add a brand first"
-            description="A model must belong to a brand, so create at least one brand before adding models."
+            title={canWriteCatalog ? 'Add a brand first' : 'No brands available'}
+            description={
+              canWriteCatalog
+                ? 'A model must belong to a brand, so create at least one brand before adding models.'
+                : 'The catalog has no brands yet, so there are no models to display.'
+            }
             action={
               <Link to="/brands">
-                <Button>Go to brands</Button>
+                <Button>{canWriteCatalog ? 'Go to brands' : 'View brands'}</Button>
               </Link>
             }
           />
@@ -87,20 +93,24 @@ export function ModelsPage() {
         title="Models"
         subtitle="Browse the models attached to each brand. The current API supports listing by brand and creating new models."
         actions={
-          <Button
-            icon={<PlusIcon size={16} />}
-            onClick={() => setFormOpen(true)}
-            disabled={brands.length === 0}
-          >
-            Add model
-          </Button>
+          canWriteCatalog ? (
+            <Button
+              icon={<PlusIcon size={16} />}
+              onClick={() => setFormOpen(true)}
+              disabled={brands.length === 0}
+            >
+              Add model
+            </Button>
+          ) : undefined
         }
       />
 
-      <Alert tone="info" title="Limited by the current API">
-        There is no endpoint for updating or deleting models yet, so this page is read-only apart from
-        creating new models.
-      </Alert>
+      {canWriteCatalog && (
+        <Alert tone="info" title="Limited by the current API">
+          There is no endpoint for updating or deleting models yet, so this page is read-only apart
+          from creating new models.
+        </Alert>
+      )}
 
       {brandsQuery.error && (
         <Alert
@@ -197,7 +207,7 @@ export function ModelsPage() {
                       : 'Pick a brand above to load its models.'
                   }
                   emptyAction={
-                    brandId ? (
+                    canWriteCatalog && brandId ? (
                       <Button size="sm" icon={<PlusIcon size={15} />} onClick={() => setFormOpen(true)}>
                         Add model
                       </Button>

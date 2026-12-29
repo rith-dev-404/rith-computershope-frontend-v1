@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { listProducts } from '@/api/products';
 import { deleteProductImport, listProductImports } from '@/api/imports';
+import { usePermissions } from '@/auth/permissions';
 import { ImportIcon, PencilIcon, PlusIcon, RefreshIcon, TrashIcon } from '@/components/Icons';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +19,8 @@ import { ImportFormModal } from './ImportFormModal';
 
 export function ImportsPage() {
   const toast = useToast();
+  const { canWriteCatalog, canDelete } = usePermissions();
+  const showActions = canWriteCatalog || canDelete;
   const [products, setProducts] = useState<Product[]>([]);
   const [productFilter, setProductFilter] = useState('');
 
@@ -83,9 +86,11 @@ export function ImportsPage() {
         title="Stock imports"
         subtitle="A history of units received from suppliers, with the cost paid per unit."
         actions={
-          <Button icon={<PlusIcon size={16} />} onClick={openCreate}>
-            New import
-          </Button>
+          canWriteCatalog ? (
+            <Button icon={<PlusIcon size={16} />} onClick={openCreate}>
+              New import
+            </Button>
+          ) : undefined
         }
       />
 
@@ -158,7 +163,7 @@ export function ImportsPage() {
                 <th className="table__right">Units</th>
                 <th className="table__right">Price / unit</th>
                 <th className="table__right">Total cost</th>
-                <th className="table__right">Actions</th>
+                {showActions && <th className="table__right">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -186,35 +191,41 @@ export function ImportsPage() {
                     <td className="table__right">
                       <strong>{formatCurrency(units * price)}</strong>
                     </td>
-                    <td>
-                      <div className="table__actions">
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          title="Edit import record"
-                          aria-label={`Edit import record #${record.id}`}
-                          onClick={() => openEdit(record)}
-                        >
-                          <PencilIcon size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn icon-btn--danger"
-                          title="Delete import record"
-                          aria-label={`Delete import record #${record.id}`}
-                          onClick={() => setDeleting(record)}
-                        >
-                          <TrashIcon size={16} />
-                        </button>
-                      </div>
-                    </td>
+                    {showActions && (
+                      <td>
+                        <div className="table__actions">
+                          {canWriteCatalog && (
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              title="Edit import record"
+                              aria-label={`Edit import record #${record.id}`}
+                              onClick={() => openEdit(record)}
+                            >
+                              <PencilIcon size={16} />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              className="icon-btn icon-btn--danger"
+                              title="Delete import record"
+                              aria-label={`Delete import record #${record.id}`}
+                              onClick={() => setDeleting(record)}
+                            >
+                              <TrashIcon size={16} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
 
               {(loading || error || items.length === 0) && (
                 <TableStatus
-                  colSpan={6}
+                  colSpan={showActions ? 6 : 5}
                   loading={loading}
                   error={error}
                   empty={!loading && !error && items.length === 0}
@@ -226,9 +237,11 @@ export function ImportsPage() {
                       : 'Record the first shipment to keep purchase costs and stock history.'
                   }
                   emptyAction={
-                    <Button size="sm" icon={<PlusIcon size={15} />} onClick={openCreate}>
-                      New import
-                    </Button>
+                    canWriteCatalog ? (
+                      <Button size="sm" icon={<PlusIcon size={15} />} onClick={openCreate}>
+                        New import
+                      </Button>
+                    ) : undefined
                   }
                   onRetry={refresh}
                 />

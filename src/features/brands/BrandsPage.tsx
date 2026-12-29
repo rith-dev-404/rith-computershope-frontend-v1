@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { deleteBrand, listBrands } from '@/api/brands';
 import { listModelsByBrand } from '@/api/models';
+import { usePermissions } from '@/auth/permissions';
 import {
   LayersIcon,
   PencilIcon,
@@ -29,6 +30,7 @@ import { BrandFormModal } from './BrandFormModal';
 
 export function BrandsPage() {
   const toast = useToast();
+  const { canWriteCatalog, canDelete } = usePermissions();
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search.trim(), 350);
 
@@ -96,9 +98,11 @@ export function BrandsPage() {
         title="Brands"
         subtitle="Manage the manufacturers behind your products. Search by name or open a brand to inspect its models."
         actions={
-          <Button icon={<PlusIcon size={16} />} onClick={openCreate}>
-            Add brand
-          </Button>
+          canWriteCatalog ? (
+            <Button icon={<PlusIcon size={16} />} onClick={openCreate}>
+              Add brand
+            </Button>
+          ) : undefined
         }
       />
 
@@ -160,24 +164,28 @@ export function BrandsPage() {
                       >
                         <LayersIcon size={16} />
                       </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        title="Edit brand"
-                        aria-label={`Edit ${brand.name}`}
-                        onClick={() => openEdit(brand)}
-                      >
-                        <PencilIcon size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn icon-btn--danger"
-                        title="Delete brand"
-                        aria-label={`Delete ${brand.name}`}
-                        onClick={() => setDeleting(brand)}
-                      >
-                        <TrashIcon size={16} />
-                      </button>
+                      {canWriteCatalog && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="Edit brand"
+                          aria-label={`Edit ${brand.name}`}
+                          onClick={() => openEdit(brand)}
+                        >
+                          <PencilIcon size={16} />
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn--danger"
+                          title="Delete brand"
+                          aria-label={`Delete ${brand.name}`}
+                          onClick={() => setDeleting(brand)}
+                        >
+                          <TrashIcon size={16} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -197,9 +205,11 @@ export function BrandsPage() {
                       : 'Create your first brand to start building the product catalog.'
                   }
                   emptyAction={
-                    <Button size="sm" icon={<PlusIcon size={15} />} onClick={openCreate}>
-                      Add brand
-                    </Button>
+                    canWriteCatalog ? (
+                      <Button size="sm" icon={<PlusIcon size={15} />} onClick={openCreate}>
+                        Add brand
+                      </Button>
+                    ) : undefined
                   }
                   onRetry={refresh}
                 />

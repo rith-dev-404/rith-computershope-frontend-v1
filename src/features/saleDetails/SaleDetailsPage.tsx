@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { listProducts } from '@/api/products';
 import { listSales } from '@/api/sales';
 import { deleteSaleDetail, listSaleDetails } from '@/api/saleDetails';
+import { usePermissions } from '@/auth/permissions';
 import {
   PencilIcon,
   PlusIcon,
@@ -25,6 +26,8 @@ import { SaleDetailFormModal } from './SaleDetailFormModal';
 
 export function SaleDetailsPage() {
   const toast = useToast();
+  const { canEditSales, canDelete } = usePermissions();
+  const showActions = canEditSales || canDelete;
 
   const [sales, setSales] = useState<Sale[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -205,7 +208,7 @@ export function SaleDetailsPage() {
                 <th>Product</th>
                 <th className="table__right">Units</th>
                 <th className="table__right">Amount</th>
-                <th className="table__right">Actions</th>
+                {showActions && <th className="table__right">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -238,34 +241,40 @@ export function SaleDetailsPage() {
                   <td className="table__right">
                     <strong>{formatCurrency(line.amount)}</strong>
                   </td>
-                  <td>
-                    <div className="table__actions">
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        title="Edit sale line"
-                        aria-label={`Edit sale line #${line.id}`}
-                        onClick={() => openEdit(line)}
-                      >
-                        <PencilIcon size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn icon-btn--danger"
-                        title="Delete sale line"
-                        aria-label={`Delete sale line #${line.id}`}
-                        onClick={() => setDeleting(line)}
-                      >
-                        <TrashIcon size={16} />
-                      </button>
-                    </div>
-                  </td>
+                  {showActions && (
+                    <td>
+                      <div className="table__actions">
+                        {canEditSales && (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title="Edit sale line"
+                            aria-label={`Edit sale line #${line.id}`}
+                            onClick={() => openEdit(line)}
+                          >
+                            <PencilIcon size={16} />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            className="icon-btn icon-btn--danger"
+                            title="Delete sale line"
+                            aria-label={`Delete sale line #${line.id}`}
+                            onClick={() => setDeleting(line)}
+                          >
+                            <TrashIcon size={16} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
 
               {(loading || error || items.length === 0) && (
                 <TableStatus
-                  colSpan={6}
+                  colSpan={showActions ? 6 : 5}
                   loading={loading}
                   error={error}
                   empty={!loading && !error && items.length === 0}

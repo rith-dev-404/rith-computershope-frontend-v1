@@ -8,7 +8,9 @@ import {
   ReceiptIcon,
   ReportIcon,
   TagIcon,
+  UsersIcon,
 } from '@/components/Icons';
+import type { Role } from '@/types';
 
 type NavIcon = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
 
@@ -17,6 +19,8 @@ export interface NavItem {
   label: string;
   icon: NavIcon;
   end?: boolean;
+  /** When omitted, every signed-in role can see the item. */
+  roles?: Role[];
 }
 
 export interface NavSection {
@@ -40,15 +44,21 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     label: 'Inventory',
-    items: [{ to: '/imports', label: 'Stock imports', icon: ImportIcon }],
+    items: [
+      { to: '/imports', label: 'Stock imports', icon: ImportIcon, roles: ['ADMIN', 'STAFF'] },
+    ],
   },
   {
     label: 'Sales',
     items: [
       { to: '/sales', label: 'Sales', icon: ReceiptIcon },
       { to: '/sale-details', label: 'Sale details', icon: ReceiptIcon },
-      { to: '/reports', label: 'Reports', icon: ReportIcon },
+      { to: '/reports', label: 'Reports', icon: ReportIcon, roles: ['ADMIN', 'STAFF'] },
     ],
+  },
+  {
+    label: 'Administration',
+    items: [{ to: '/users', label: 'Users', icon: UsersIcon, roles: ['ADMIN'] }],
   },
 ];
 
@@ -63,4 +73,5 @@ export const PAGE_TITLES: Record<string, string> = {
   '/sales': 'Sales',
   '/sale-details': 'Sale details',
   '/reports': 'Reports',
+  '/users': 'Users',
 };

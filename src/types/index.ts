@@ -155,3 +155,50 @@ export interface PageRequest {
   page: number;
   limit: number;
 }
+
+export type Role = 'ADMIN' | 'STAFF' | 'SALER';
+
+/** Body accepted by POST /auth/login. */
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+/** Response returned by POST /auth/login. */
+export interface LoginResponse {
+  token: string;
+  tokenType: string;
+  username: string;
+  role: Role;
+  /** Token lifetime in milliseconds. */
+  expiresIn: number;
+}
+
+/** Response returned by GET /auth/me and /users endpoints. Never contains the password. */
+export interface UserDTO {
+  id: number;
+  username: string;
+  role: Role;
+  enabled: boolean;
+}
+
+/** Body accepted by POST /users (ADMIN only). */
+export interface UserCreatePayload {
+  username: string;
+  password: string;
+  role: Role;
+}
+
+/** Body accepted by PUT /users/{id} (ADMIN only). */
+export interface UserUpdatePayload {
+  password?: string;
+  role?: Role;
+  enabled?: boolean;
+}
+
+/** Minimal signed-in user kept in the UI session. */
+export interface AuthUser {
+  id?: number;
+  username: string;
+  role: Role;
+}

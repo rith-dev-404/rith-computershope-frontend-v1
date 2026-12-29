@@ -16,7 +16,7 @@ export function AppShell() {
             <Outlet />
           </div>
           <footer className="app-footer">
-            <span>Â© {new Date().getFullYear()} rith-dev-404</span>
+            <span>© {new Date().getFullYear()} rith-dev-404</span>
           </footer>
         </main>
       </div>

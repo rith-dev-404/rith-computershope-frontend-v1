@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { deleteSaleDetail } from '@/api/saleDetails';
 import { listSaleDetailsBySale } from '@/api/sales';
+import { usePermissions } from '@/auth/permissions';
 import {
   PencilIcon,
   PlusIcon,
@@ -28,6 +29,8 @@ interface SaleDetailsModalProps {
 
 export function SaleDetailsModal({ open, sale, onClose, onChanged }: SaleDetailsModalProps) {
   const toast = useToast();
+  const { canEditSales, canDelete } = usePermissions();
+  const showActions = canEditSales || canDelete;
   const [details, setDetails] = useState<SaleDetail[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +138,7 @@ export function SaleDetailsModal({ open, sale, onClose, onChanged }: SaleDetails
                   <th>Product</th>
                   <th className="table__right">Units</th>
                   <th className="table__right">Amount</th>
-                  <th className="table__right">Actions</th>
+                  {showActions && <th className="table__right">Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -156,26 +159,32 @@ export function SaleDetailsModal({ open, sale, onClose, onChanged }: SaleDetails
                     </td>
                     <td className="table__right">{formatNumber(line.unit)}</td>
                     <td className="table__right">{formatCurrency(line.amount)}</td>
-                    <td>
-                      <div className="table__actions">
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          title="Edit sale line"
-                          onClick={() => { setEditing(line); setFormOpen(true); }}
-                        >
-                          <PencilIcon size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn icon-btn--danger"
-                          title="Delete sale line"
-                          onClick={() => setDeleting(line)}
-                        >
-                          <TrashIcon size={16} />
-                        </button>
-                      </div>
-                    </td>
+                    {showActions && (
+                      <td>
+                        <div className="table__actions">
+                          {canEditSales && (
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              title="Edit sale line"
+                              onClick={() => { setEditing(line); setFormOpen(true); }}
+                            >
+                              <PencilIcon size={16} />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              className="icon-btn icon-btn--danger"
+                              title="Delete sale line"
+                              onClick={() => setDeleting(line)}
+                            >
+                              <TrashIcon size={16} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

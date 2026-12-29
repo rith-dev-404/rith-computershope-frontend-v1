@@ -1,3 +1,5 @@
+import { AUTH_UNAUTHORIZED_EVENT, clearSession, getStoredToken } from '@/auth/session';
+
 const RAW_BASE = import.meta.env.VITE_API_BASE_URL?.trim() || '/api';
 const BASE = RAW_BASE.endsWith('/') ? RAW_BASE.slice(0, -1) : RAW_BASE;
 
@@ -64,6 +66,8 @@ async function requestOnce<T>(base: string, path: string, options: RequestOption
   const hasBody = options.body !== undefined;
   const isFormData =
     hasBody && typeof FormData !== 'undefined' && options.body instanceof FormData;
+  const isAuthEndpoint = path === '/auth/login' || path === '/auth/register';
+  const token = isAuthEndpoint ? null : getStoredToken();
 
   try {
     const response = await fetch(buildUrl(path, options.query, base), {
@@ -72,6 +76,7 @@ async function requestOnce<T>(base: string, path: string, options: RequestOption
         Accept: 'application/json',
         // Let the browser set the multipart boundary for FormData bodies.
         ...(hasBody && !isFormData ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: hasBody ? (isFormData ? options.body as FormData : JSON.stringify(options.body)) : undefined,
       signal: controller.signal,
@@ -98,10 +103,19 @@ async function requestOnce<T>(base: string, path: string, options: RequestOption
     }
 
     if (!response.ok) {
+      if (response.status === 401 && !isAuthEndpoint) {
+        // Token expired, invalid, or account disabled: clear session and let AuthContext redirect to /login.
+        clearSession();
+        window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT));
+      }
       const fallback =
-        response.status === 502 || response.status === 503 || response.status === 504
-          ? `The API is unavailable (status ${response.status}). If this is a Render free instance, it may be waking up — try again in a moment.`
-          : `Request failed with status ${response.status}`;
+        response.status === 401
+          ? 'Your session has expired or is invalid. Please log in again.'
+          : response.status === 403
+            ? 'You do not have permission to perform this action.'
+            : response.status === 502 || response.status === 503 || response.status === 504
+              ? `The API is unavailable (status ${response.status}). If this is a Render free instance, it may be waking up — try again in a moment.`
+              : `Request failed with status ${response.status}`;
       throw new ApiError(extractMessage(payload, fallback), response.status, payload);
     }
 
