@@ -1,7 +1,35 @@
 import { AUTH_UNAUTHORIZED_EVENT, clearSession, getStoredToken } from '@/auth/session';
 
 const RAW_BASE = import.meta.env.VITE_API_BASE_URL?.trim() || '/api';
-const BASE = RAW_BASE.endsWith('/') ? RAW_BASE.slice(0, -1) : RAW_BASE;
+const BASE = RAW_BASE.replace(/\/+$/, '') || '/api';
+
+// Direct calls to the Spring Boot server hit endpoints at the root (/auth/login,
+// /products), never under /api. The /api prefix is only for same-origin proxies
+// (Vite, server.mjs, Vercel, Netlify/_redirects) which strip it before forwarding.
+const DIRECT_API_ORIGIN = (
+  import.meta.env.VITE_API_FALLBACK_URL?.trim() || 'https://api.rith-dev-404.website'
+).replace(/\/+$/, '');
+
+function stripProxyPrefix(base: string): string {
+  return base.replace(/\/api$/i, '') || base;
+}
+
+function candidateBases(): string[] {
+  const candidates: string[] = [];
+  if (/^https?:\/\//i.test(BASE)) {
+    // Absolute URL configured: call the API directly (strip trailing /api so we
+    // don't hit Spring Security on /api/auth/login), then fall back to the proxy.
+    candidates.push(stripProxyPrefix(BASE));
+    if (BASE !== stripProxyPrefix(BASE)) candidates.push(BASE);
+    candidates.push('/api');
+  } else {
+    // Same-origin proxy first; direct CORS-enabled API origin as a safety net
+    // when a static host does not strip or forward /api correctly.
+    candidates.push(BASE);
+    if (BASE !== DIRECT_API_ORIGIN) candidates.push(DIRECT_API_ORIGIN);
+  }
+  return Array.from(new Set(candidates));
+}
 
 export type QueryValue = string | number | boolean | null | undefined;
 export type QueryParams = Record<string, QueryValue>;
@@ -103,11 +131,6 @@ async function requestOnce<T>(base: string, path: string, options: RequestOption
     }
 
     if (!response.ok) {
-      if (response.status === 401 && !isAuthEndpoint) {
-        // Token expired, invalid, or account disabled: clear session and let AuthContext redirect to /login.
-        clearSession();
-        window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT));
-      }
       const fallback =
         response.status === 401
           ? 'Your session has expired or is invalid. Please log in again.'
@@ -116,7 +139,19 @@ async function requestOnce<T>(base: string, path: string, options: RequestOption
             : response.status === 502 || response.status === 503 || response.status === 504
               ? `The API is unavailable (status ${response.status}). If this is a Render free instance, it may be waking up — try again in a moment.`
               : `Request failed with status ${response.status}`;
-      throw new ApiError(extractMessage(payload, fallback), response.status, payload);
+      const message = extractMessage(payload, fallback);
+
+      // Hitting a protected URL such as /api/auth/login means the proxy did not
+      // strip /api — the token itself may still be perfectly valid.
+      const wrongPrefix =
+        response.status === 401 && /please login at \/auth\/login/i.test(message);
+
+      if (response.status === 401 && !isAuthEndpoint && !wrongPrefix) {
+        // Token expired, invalid, or account disabled: clear session and let AuthContext redirect to /login.
+        clearSession();
+        window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT));
+      }
+      throw new ApiError(message, response.status, payload);
     }
 
     return payload as T;
@@ -131,12 +166,30 @@ async function requestOnce<T>(base: string, path: string, options: RequestOption
 
     const isAbsoluteApi = /^https?:\/\//i.test(base);
     const hint = isAbsoluteApi
-      ? `Cannot reach the API at ${base}. The browser may be blocking the request (CORS) or the URL is wrong. This backend has no CORS headers, so use VITE_API_BASE_URL=/api with a same-origin /api proxy/rewrite.`
-      : `Cannot reach the API (${base}). Make sure the backend is running and that your deployment rewrites /api/* to https://api.rith-dev-404.website.`;
+      ? `Cannot reach the API at ${base}. Check that the backend URL is correct and reachable, and that CORS allows this origin.`
+      : `Cannot reach the API (${base}). Make sure the backend is running (check VITE_PROXY_TARGET) and that your deployment rewrites /api/* to https://api.rith-dev-404.website.`;
     throw new ApiError(hint, 0, error);
   } finally {
     window.clearTimeout(timeout);
   }
+}
+
+function shouldTryNextBase(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  // Network/CORS failure or request timeout.
+  if (error.status === 0) return true;
+  // Proxy reached a dead upstream (e.g. local Spring Boot not running) or bad gateway.
+  if (error.status === 502 || error.status === 503 || error.status === 504) return true;
+  if (error.status === 500 && error.payload === undefined) return true;
+  // Static host returned the SPA index.html instead of proxying /api.
+  if (typeof error.payload === 'string' && error.payload.trimStart().startsWith('<')) {
+    return true;
+  }
+  // /api prefix was not stripped before hitting the Spring Security filter chain.
+  if (error.status === 401 && /please login at \/auth\/login/i.test(error.message)) {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -144,14 +197,11 @@ async function requestOnce<T>(base: string, path: string, options: RequestOption
  * - Serialises JSON bodies
  * - Surfaces backend ErrorResponse messages
  * - Adds a sensible timeout so a stopped backend fails fast
- * - Falls back to same-origin /api when a misconfigured absolute API URL is blocked by CORS
+ * - Falls back between the configured base, the same-origin /api proxy, and the
+ *   direct API origin when a proxy is missing, down, or forwards /api unstripped
  */
 export async function http<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const bases = [BASE];
-  // Common deploy mistake: VITE_API_BASE_URL points directly at the backend.
-  // Browsers block it because the backend has no CORS. Retry via /api, which
-  // works when the host rewrites/proxies /api to the backend.
-  if (/^https?:\/\//i.test(BASE)) bases.push('/api');
+  const bases = candidateBases();
 
   let lastError: unknown;
   for (let i = 0; i < bases.length; i++) {
@@ -160,7 +210,7 @@ export async function http<T>(path: string, options: RequestOptions = {}): Promi
       return await requestOnce<T>(base, path, options);
     } catch (error) {
       lastError = error;
-      const canFallback = i < bases.length - 1 && error instanceof ApiError && error.status === 0;
+      const canFallback = i < bases.length - 1 && shouldTryNextBase(error);
       if (!canFallback) throw error;
       console.warn(`[api] ${base} request failed, retrying via ${bases[i + 1]}`, error);
     }

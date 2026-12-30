@@ -2,11 +2,13 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 
-// The Spring Boot API has no CORS configuration, so in development we proxy
-// every `/api/*` request to the backend and strip the `/api` prefix.
+// In development we proxy every `/api/*` request to the backend and strip the
+// `/api` prefix (the Spring Boot controllers are mounted at the root).
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const target = env.VITE_PROXY_TARGET || 'https://api.rith-dev-404.website';
+  const target = (env.VITE_PROXY_TARGET || 'https://api.rith-dev-404.website')
+    .replace(/\/+$/, '')
+    .replace(/\/api$/i, '');
   const proxy = {
     '/api': {
       target,

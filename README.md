@@ -27,9 +27,13 @@ npm run dev
 
 Open <http://localhost:5173>.
 
-The backend has no CORS configuration, so Vite proxies every `/api/*` request to
-`http://localhost:8080` and strips the `/api` prefix (see `vite.config.ts`). That
-means `/api/brands` in the browser becomes `/brands` on the Spring server.
+By default Vite proxies every `/api/*` request to `VITE_PROXY_TARGET` and strips
+the `/api` prefix (see `vite.config.ts`). That means `/api/auth/login` in the
+browser becomes `/auth/login` on the Spring server — the Spring controllers are
+mounted at the root, **not** under `/api`. The deployed API also supports CORS,
+so `http.ts` automatically falls back to calling
+`https://api.rith-dev-404.website` directly if a proxy is unreachable or forwards
+`/api` without stripping it.
 
 ### Environment variables
 
@@ -37,8 +41,9 @@ Copy `.env.example` to `.env` if you need to change the defaults:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | `/api` | Prefix used for every API call. |
-| `VITE_PROXY_TARGET` | `http://localhost:8080` | Dev-server proxy target. |
+| `VITE_API_BASE_URL` | `/api` | Prefix used for API calls (`/api` for proxy, or `https://api.rith-dev-404.website` for direct). Avoid `/api` suffix on full URLs. |
+| `VITE_PROXY_TARGET` | `https://api.rith-dev-404.website` | Dev-server proxy target. Use `http://localhost:8080` for a local Spring Boot server. |
+| `VITE_API_FALLBACK_URL` | `https://api.rith-dev-404.website` | Direct API origin tried if the `/api` proxy fails. |
 | `VITE_ASSET_BASE_URL` | *(empty)* | Optional prefix for product images served by the backend. |
 
 ### Production build

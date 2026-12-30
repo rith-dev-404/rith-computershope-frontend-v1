@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, 'dist');
 const port = Number(process.env.PORT || 4173);
-const apiTarget = (process.env.API_PROXY_TARGET || 'https://api.rith-dev-404.website').replace(/\/$/, '');
+const apiTarget = (process.env.API_PROXY_TARGET || 'https://api.rith-dev-404.website')
+  .replace(/\/+$/, '')
+  .replace(/\/api$/i, '');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
